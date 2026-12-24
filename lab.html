@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CacheLab — Quantitative Cache Hierarchy Dashboard</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --pill-track: #eceef2;
+      --border: #e8eaef;
+      --border-strong: #d8dce3;
+      --text: #111827;
+      --muted: #6b7280;
+      --subtle: #9ca3af;
+      --coral: #ff4f1f;
+      --coral-soft: #fff0eb;
+      --coral-pill-bg: #feeae4;
+      --coral-pill-text: #d9381e;
+      --mint-bg: #e7f7ee;
+      --mint-text: #15803d;
+      --mint-card: #dcfce7;
+      --sky: #0284c7;
+      --sky-card: #e0f2fe;
+      --sky-soft: #f0f9ff;
+      --lavender: #7c5dfa;
+      --lavender-soft: #e2dbff;
+      --radius-lg: 18px;
+      --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.035), 0 4px 12px rgba(16, 24, 40, 0.02);
+      --shadow-pill: 0 1px 3px rgba(16, 24, 40, 0.08);
+      --hatch: repeating-linear-gradient(-45deg, #f3f4f6, #f3f4f6 4px, #e5e7eb 4px, #e5e7eb 6px);
+      --hatch-purple: repeating-linear-gradient(-45deg, #7c5dfa, #7c5dfa 4px, #9b82ff 4px, #9b82ff 7px);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell { max-width: 1240px; margin: 0 auto; padding: 18px 24px 56px; }
+
+    /* TOP NAV */
+    .topnav { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 22px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
+    .brand-mark { width: 30px; height: 30px; border-radius: 8px; background: #111827; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 12.5px; }
+    .brand-name { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
+    .pill-nav { display: flex; background: var(--pill-track); padding: 4px; border-radius: 999px; gap: 2px; flex-wrap: wrap; }
+    .nav-tab { border: none; background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 500; cursor: pointer; }
+    .nav-tab.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow-pill); }
+    .icon-pill { height: 34px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12.5px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
+    .icon-pill:hover { color: var(--text); border-color: var(--border-strong); }
+
+    /* HEADER & CONTROLS */
+    .page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 16px; }
+    .page-title { margin: 0; font-size: 26px; font-weight: 400; letter-spacing: -0.025em; }
+    .controls-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .ctrl-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--pill-track); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 500; }
+    .ctrl-pill select, .ctrl-pill input { border: none; background: transparent; font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--text); outline: none; }
+    .exp-menu-wrap { position: relative; }
+    .exp-trigger { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 999px; padding: 6px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer; box-shadow: var(--shadow-pill); }
+    .exp-dropdown { display: none; position: absolute; right: 0; top: 40px; width: 310px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px; box-shadow: 0 10px 30px rgba(16, 24, 40, 0.12); z-index: 50; }
+    .exp-dropdown.open { display: block; }
+    .exp-item { width: 100%; text-align: left; background: transparent; border: none; padding: 9px 10px; border-radius: 9px; cursor: pointer; }
+    .exp-item:hover { background: var(--bg); }
+    .exp-item strong { display: block; font-size: 12.5px; color: var(--text); }
+    .exp-item span { display: block; font-size: 11.5px; color: var(--muted); }
+
+    /* 5-COLUMN KPI STRIP */
+    .kpi-strip { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); display: grid; grid-template-columns: repeat(5, 1fr); margin-bottom: 16px; overflow: hidden; }
+    .kpi-col { padding: 18px 20px; border-right: 1px solid var(--border); }
+    .kpi-col:last-child { border-right: none; }
+    .kpi-title { font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 8px; }
+    .kpi-num { font-size: 29px; font-weight: 400; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 10px; }
+    .kpi-meta { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--subtle); }
+    .delta-pill { display: inline-flex; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+    .delta-green { background: var(--mint-bg); color: var(--mint-text); }
+    .delta-coral { background: var(--coral-pill-bg); color: var(--coral-pill-text); }
+
+    /* CARDS & BENTO */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 20px; box-shadow: var(--shadow-card); }
+    .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; }
+    .card-title { margin: 0; font-size: 15px; font-weight: 500; }
+    .cite-tag { font-size: 11px; color: var(--muted); background: var(--bg); padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); }
+    .jump-btn { width: 28px; height: 28px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; }
+    .jump-btn:hover { background: var(--bg); color: var(--text); border-color: var(--border); }
+
+    .bento-top { display: grid; grid-template-columns: 1.55fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .bento-bottom { display: grid; grid-template-columns: 1.65fr 1fr; gap: 16px; }
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
+
+    /* HATCHED CORAL FUNNEL */
+    .funnel-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; height: 215px; align-items: end; padding-top: 8px; }
+    .funnel-col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+    .funnel-track { width: 100%; height: 182px; border-radius: 12px; background: var(--hatch); position: relative; overflow: hidden; display: flex; align-items: flex-end; }
+    .funnel-bar { width: 100%; border-radius: 10px; background: var(--coral); transition: height 0.3s; display: flex; justify-content: center; align-items: flex-end; padding-bottom: 10px; color: #fff; min-height: 28px; }
+    .funnel-bar.mint-bar { background: #10b981; }
+    .funnel-bar.sky-bar { background: #0284c7; }
+    .funnel-bar.lav-bar { background: #7c5dfa; }
+    .funnel-val { font-size: 11.5px; font-weight: 600; }
+    .funnel-badge { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.92); color: var(--coral-pill-text); font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
+    .funnel-badge.mint { color: var(--mint-text); }
+    .funnel-lbl { font-size: 11px; color: var(--muted); margin-top: 6px; text-align: center; }
+
+    /* HORIZONTAL LAVENDER BARS */
+    .hbar-list { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+    .hbar-row { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 10px; font-size: 12px; }
+    .hbar-track { height: 14px; background: #f3f4f6; border-radius: 6px; position: relative; }
+    .hbar-fill { height: 100%; border-radius: 6px; background: var(--lavender-soft); transition: width 0.25s; }
+    .hbar-fill.hi { background: var(--hatch-purple); }
+    .hbar-call { position: absolute; top: -21px; right: 4px; background: #111827; color: #fff; font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
+
+    /* EXPANDABLE TABLE */
+    .clean-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .clean-table th { text-align: left; font-size: 11.5px; font-weight: 500; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    .clean-table td { padding: 11px 10px; border-bottom: 1px solid #f1f3f6; }
+    .clean-table tr.clickable { cursor: pointer; }
+    .clean-table tr.clickable:hover { background: #fafbfc; }
+    .chevron { display: inline-block; width: 16px; color: var(--subtle); font-size: 11px; transition: transform 0.15s; }
+    .expanded .chevron { transform: rotate(90deg); color: var(--text); }
+    .insight-row { display: none; }
+    .insight-row.open { display: table-row; }
+    .insight-box { background: var(--sky-soft); border: 1px solid #dbeafe; border-radius: 10px; padding: 9px 12px; font-size: 12.5px; color: #1e3a5f; display: flex; gap: 8px; }
+    .insight-tag { background: #0284c7; color: #fff; font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 5px; height: fit-content; }
+
+    /* PASTEL FOLDER CARDS */
+    .folder-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .folder-card { border-radius: 14px; padding: 24px 12px 14px; position: relative; overflow: hidden; }
+    .folder-card::before { content: ""; position: absolute; top: 0; left: 0; width: 52%; height: 10px; border-radius: 0 0 10px 0; background: rgba(255,255,255,0.55); }
+    .folder-mint { background: var(--mint-card); color: #14532d; }
+    .folder-sky { background: var(--sky-card); color: #0c4a6e; }
+    .folder-coral { background: var(--coral); color: #fff; }
+    .folder-label { font-size: 11px; opacity: 0.85; }
+    .folder-val { font-size: 22px; font-weight: 500; margin-top: 2px; }
+
+    /* SIDE-BY-SIDE 4-POLICY STEPPER */
+    .policy-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 12px; }
+    .pol-card { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: #fafbfc; }
+    .slot-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+    .slot-box { border: 1px solid var(--border-strong); border-radius: 8px; padding: 7px 6px; text-align: center; background: #fff; font-size: 12px; }
+    .slot-box.hit { background: var(--mint-bg); border-color: #34d399; color: var(--mint-text); font-weight: 700; }
+    .slot-box.miss { background: var(--coral-pill-bg); border-color: #fca5a5; color: var(--coral-pill-text); font-weight: 700; }
+
+    .step-callout { background: var(--bg); border: 1px solid var(--border); border-left: 3.5px solid var(--coral); border-radius: 12px; padding: 12px 15px; margin-bottom: 14px; font-size: 13.5px; color: #374151; }
+    details.formula-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px; }
+    details.formula-box summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+    .formula-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg); border: 1px solid var(--border); padding: 8px 10px; border-radius: 8px; font-size: 12px; margin: 6px 0; }
+
+    .btn { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .btn-dark { background: #111827; border-color: #111827; color: #fff; }
+    .btn-coral { background: var(--coral); border-color: var(--coral); color: #fff; }
+
+    .ref-section { margin-top: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 20px; font-size: 12px; color: var(--muted); }
+    .ref-section h3 { margin: 0 0 8px; font-size: 13.5px; color: var(--text); }
+
+    @media (max-width: 980px) {
+      .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+      .bento-top, .bento-bottom, .policy-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topnav">
+      <a class="brand" href="#" onclick="switchTab('overview'); return false;">
+        <span class="brand-mark">CL</span>
+        <span class="brand-name">CacheLab</span>
+      </a>
+      <nav class="pill-nav">
+        <button class="nav-tab active" data-tab="overview">Overview</button>
+        <button class="nav-tab" data-tab="step1">1. Side-by-Side Trace</button>
+        <button class="nav-tab" data-tab="step2">2. 3C Misses</button>
+        <button class="nav-tab" data-tab="step3">3. AMAT &amp; Formulas</button>
+      </nav>
+      <div style="display:flex; gap:8px;">
+        <a class="icon-pill" href="index.html">← 3D Cache Tour</a>
+        <button class="icon-pill" onclick="document.getElementById('refs').scrollIntoView({behavior:'smooth'})">Papers</button>
+      </div>
+    </header>
+
+    <div class="page-header">
+      <h1 class="page-title" id="pageTitle">Cache Hierarchy Performance</h1>
+      <div class="controls-row">
+        <label class="ctrl-pill">
+          Trace:
+          <input id="seqInput" type="text" value="0 4 0 4 0 4" style="width:155px; font-family:monospace;" />
+        </label>
+        <button class="btn" id="runSeqBtn">Run</button>
+        <label class="ctrl-pill">
+          Slots
+          <select id="sizeSelect"><option value="4" selected>4</option><option value="8">8</option></select>
+        </label>
+        <div class="exp-menu-wrap">
+          <button class="exp-trigger" id="expTrigger">+ Experiment</button>
+          <div class="exp-dropdown" id="expDropdown">
+            <button class="exp-item" data-preset="conflict"><strong>Exp 1: Conflict Thrashing</strong><span>[0, 4, 0, 4, 0, 4] — Direct-Mapped 0% vs 66.7%</span></button>
+            <button class="exp-item" data-preset="cyclic"><strong>Exp 2: Cyclic Thrashing (LRU Paradox)</strong><span>[0,1,2,3,4, 0,1,2,3,4] — LRU 0% vs BRRIP 30%!</span></button>
+            <button class="exp-item" data-preset="locality"><strong>Exp 3: Temporal Locality</strong><span>[1,2,1,3,1,2,4,1,2,5,1,2] — Hot-set reuse</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5-COLUMN KPI STRIP -->
+    <section class="kpi-strip">
+      <div class="kpi-col">
+        <div class="kpi-title">Best Hit Rate</div>
+        <div class="kpi-num" id="kpiBestHit">--%</div>
+        <div class="kpi-meta"><span class="delta-pill delta-green" id="kpiWinner">--</span><span>Winner</span></div>
+      </div>
+      <div class="kpi-col">
+        <div class="kpi-title">Lowest AMAT</div>
+        <div class="kpi-num" id="kpiBestAmat">-- cyc</div>
+        <div class="kpi-meta"><span class="delta-pill delta-green" id="kpiAmatSave">vs Worst</span><span>1 + MR×10</span></div>
+      </div>
+      <div class="kpi-col">
+        <div class="kpi-title">Direct-Mapped Hit</div>
+        <div class="kpi-num" id="kpiDmHit">--%</div>
+        <div class="kpi-meta"><span class="delta-pill delta-coral" id="kpiDmConf">0 Conflict</span><span>Index = A % N</span></div>
+      </div>
+      <div class="kpi-col">
+        <div class="kpi-title">FA-LRU vs BRRIP</div>
+        <div class="kpi-num" id="kpiRripHit">--%</div>
+        <div class="kpi-meta"><span class="delta-pill delta-green" id="kpiLruDiff">ISCA ’10</span><span>BRRIP gain</span></div>
+      </div>
+      <div class="kpi-col">
+        <div class="kpi-title">Trace Accesses</div>
+        <div class="kpi-num" id="kpiTotal">0</div>
+        <div class="kpi-meta"><span class="delta-pill delta-green" id="kpiSlots">4 Slots</span><span>Hit=1, Miss=10</span></div>
+      </div>
+    </section>
+
+    <!-- OVERVIEW TAB -->
+    <div id="tab-overview" class="view-panel active">
+      <div class="bento-top">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">AMAT Comparison (Cycles — Lower is Better)</h2>
+            <span class="cite-tag">Smith, ACM CSUR ’82</span>
+          </div>
+          <div class="funnel-grid" id="amatFunnel"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Cumulative Hit Rate Trend (%)</h2>
+            <span class="cite-tag">Step 1 → N</span>
+          </div>
+          <svg id="trendSvg" viewBox="0 0 320 200" width="100%"></svg>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Direct-Mapped 3C Misses</h2>
+            <span class="cite-tag">Hill &amp; Smith ’89</span>
+          </div>
+          <div class="hbar-list" id="threeCBars"></div>
+        </div>
+      </div>
+
+      <div class="bento-bottom">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Policy Insights (Click Row to Expand)</h2>
+            <button class="jump-btn" onclick="switchTab('step1')" title="Step-by-step">↗</button>
+          </div>
+          <table class="clean-table">
+            <thead><tr><th>Cache Policy</th><th>Hits</th><th>Misses</th><th>Hit Rate</th><th>AMAT</th><th>3C (Co/Ca/Cf)</th></tr></thead>
+            <tbody id="policyInsightsBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Cache Health Summary</h2>
+          </div>
+          <div class="folder-grid">
+            <div class="folder-card folder-mint"><div class="folder-label">Best Hit</div><div class="folder-val" id="fBest">--%</div></div>
+            <div class="folder-card folder-sky"><div class="folder-label">BRRIP Hit</div><div class="folder-val" id="fRrip">--%</div></div>
+            <div class="folder-card folder-coral"><div class="folder-label">Worst AMAT</div><div class="folder-val" id="fWorst">--</div></div>
+          </div>
+          <p id="paradoxNote" style="font-size:12.5px; color:var(--muted); margin:0;"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 1: SIDE-BY-SIDE 4-POLICY STEPPER -->
+    <div id="tab-step1" class="view-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Step-by-Step Side-by-Side Cache Simulator (All 4 Policies Simultaneously)</h2>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button class="btn btn-coral" id="s1PlayBtn">Play</button>
+            <button class="btn" id="s1StepBtn">Step +1</button>
+            <button class="btn" id="s1ResetBtn">Reset</button>
+            <span style="font-size:13px;">Step: <b id="s1Curr">0</b>/<span id="s1Tot">0</span></span>
+          </div>
+        </div>
+        <div class="step-callout">
+          <strong>What is happening:</strong> All 4 cache policies process the exact same memory address at the same step. Compare how Direct-Mapped collides on modulo indices, how FA-LRU evicts useful blocks during Cyclic Thrashing, and how <b>BRRIP (ISCA 2010)</b> protects hot lines using 2-bit RRPV!
+        </div>
+        <div class="policy-grid" id="sideBySideGrid"></div>
+      </div>
+    </div>
+
+    <!-- STEP 2: 3C MISSES -->
+    <div id="tab-step2" class="view-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">The 3C Miss Model: Compulsory, Capacity, and Conflict Misses</h2>
+          <span class="cite-tag">Hill &amp; Smith, IEEE TC 1989</span>
+        </div>
+        <div class="step-callout">
+          <strong>Why it matters:</strong> Knowing <i>why</i> a cache missed tells architects how to fix it. <b>Compulsory</b> misses require prefetching; <b>Conflict</b> misses are solved by higher associativity (Direct → 2-Way); <b>Capacity</b> misses require a larger cache or thrash-resistant replacement (BRRIP).
+        </div>
+        <details class="formula-box" open>
+          <summary>View 3C Classification Rules (Hill &amp; Smith, 1989)</summary>
+          <div class="formula-code">
+Compulsory Miss : First-ever reference to a block (unavoidable even in an infinite cache).
+Capacity Miss   : Misses even in an equal-size Fully Associative LRU cache (working set > capacity).
+Conflict Miss   : Hits in Fully Associative LRU, but misses due to limited set associativity.
+          </div>
+        </details>
+        <table class="clean-table">
+          <thead><tr><th>Policy</th><th>Total Misses</th><th>Compulsory</th><th>Capacity</th><th>Conflict</th></tr></thead>
+          <tbody id="threeCTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- STEP 3: AMAT & FORMULAS -->
+    <div id="tab-step3" class="view-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Average Memory Access Time (AMAT) &amp; BRRIP Replacement</h2>
+          <span class="cite-tag">Smith ’82 · Jaleel ISCA ’10</span>
+        </div>
+        <details class="formula-box" open>
+          <summary>View Core Equations</summary>
+          <div class="formula-code">
+AMAT = Hit_Time + (Miss_Rate × Miss_Penalty)    [Here: Hit_Time = 1 cyc, Miss_Penalty = 10 cyc]
+BRRIP (Jaleel et al., ISCA 2010):
+  - On MISS: Insert new block with distant RRPV = 3 (prevents scans/cycles from wiping cache)
+  - On HIT : Promote block to RRPV = 0 (near-immediate re-reference)
+  - On EVICT: Select first block with RRPV == 3; if none, increment all RRPVs until one reaches 3.
+          </div>
+        </details>
+        <p style="font-size:13.5px; color:var(--muted);">
+          Notice how in <b>Exp 2 (Cyclic Thrashing: [0,1,2,3,4, 0,1,2,3,4])</b>, Fully Associative LRU suffers <b>11.00 cycles AMAT (0% Hit Rate)</b> because it always evicts the block needed next—while <b>BRRIP</b> drops AMAT to <b>8.00 cycles (30% Hit Rate)</b> AND still wins <b>Exp 1 (4.33 cycles)</b>!
+        </p>
+      </div>
+    </div>
+
+    <footer class="ref-section" id="refs">
+      <h3>Academic References (Textbook &amp; Peer-Reviewed Papers)</h3>
+      <ol style="margin:0; padding-left:18px;">
+        <li><b>Hennessy, J. L., Patterson, D. A., &amp; Kozyrakis, C.</b> <i>Computer Architecture: A Quantitative Approach (7th Ed.)</i>, Chapter 2: Memory Hierarchy Design.</li>
+        <li><b>Hill, M. D., &amp; Smith, A. J. (1989).</b> "Evaluating Associativity in CPU Caches." <i>IEEE Transactions on Computers</i>, 38(12), 1612–1630. DOI: <code>10.1109/12.40842</code></li>
+        <li><b>Smith, A. J. (1982).</b> "Cache Memories." <i>ACM Computing Surveys</i>, 14(3), 473–530. DOI: <code>10.1145/356887.356892</code></li>
+        <li><b>Jaleel, A., Theobald, K. B., Steely Jr., S. C., &amp; Emer, J. (2010).</b> "High Performance Cache Replacement Using Re-Reference Interval Prediction (RRIP)." <i>ACM/IEEE ISCA 2010</i>, pp. 60–71. DOI: <code>10.1145/1815961.1815971</code></li>
+      </ol>
+    </footer>
+  </div>
+
+  <script src="cache_engine.js"></script>
+  <script>
+    const CE = window.CACHE_ENGINE;
+    let sequence = [0, 4, 0, 4, 0, 4];
+    let cacheSize = 4;
+    let sim = null;
+    let expandedPol = 'rrip';
+    let s1Step = 0;
+    let s1Timer = null;
+
+    function switchTab(id) {
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === id));
+      document.querySelectorAll('.view-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + id));
+    }
+    document.querySelectorAll('.nav-tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+
+    const expTrigger = document.getElementById('expTrigger');
+    const expDropdown = document.getElementById('expDropdown');
+    expTrigger.addEventListener('click', e => { e.stopPropagation(); expDropdown.classList.toggle('open'); });
+    window.addEventListener('click', () => expDropdown.classList.remove('open'));
+
+    document.querySelectorAll('.exp-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = CE.PRESETS[btn.dataset.preset];
+        sequence = p.sequence.slice();
+        cacheSize = p.cacheSize;
+        document.getElementById('seqInput').value = sequence.join(' ');
+        document.getElementById('sizeSelect').value = String(cacheSize);
+        s1Step = sequence.length;
+        runAll();
+      });
+    });
+
+    function runAll() {
+      sim = CE.simulateAll(sequence, cacheSize, 1, 10);
+      if (s1Step === 0 || s1Step > sequence.length) s1Step = sequence.length;
+      const pols = Object.values(sim.policies);
+      const bestHit = Math.max(...pols.map(p => p.hitRatePct));
+      const bestAmat = Math.min(...pols.map(p => p.amat));
+      const worstAmat = Math.max(...pols.map(p => p.amat));
+      const winners = pols.filter(p => Math.abs(p.hitRatePct - bestHit) < 1e-6).map(p => p.shortName);
+
+      // KPI Strip
+      document.getElementById('kpiBestHit').textContent = `${bestHit.toFixed(1)}%`;
+      document.getElementById('kpiWinner').textContent = winners.join(' / ');
+      document.getElementById('kpiBestAmat').textContent = `${bestAmat.toFixed(2)} cyc`;
+      document.getElementById('kpiAmatSave').textContent = worstAmat > bestAmat ? `▼ ${((1 - bestAmat / worstAmat) * 100).toFixed(0)}%` : 'Tied';
+      document.getElementById('kpiDmHit').textContent = `${sim.policies.dm.hitRatePct.toFixed(1)}%`;
+      document.getElementById('kpiDmConf').textContent = `${sim.policies.dm.counts3C.Conflict} Conflict`;
+      document.getElementById('kpiRripHit').textContent = `${sim.policies.rrip.hitRatePct.toFixed(1)}%`;
+      const diffRrip = sim.policies.rrip.hitRatePct - sim.policies.fa.hitRatePct;
+      document.getElementById('kpiLruDiff').textContent = diffRrip > 0 ? `+${diffRrip.toFixed(0)}% vs LRU` : 'Matches LRU';
+      document.getElementById('kpiTotal').textContent = sequence.length;
+      document.getElementById('kpiSlots').textContent = `${cacheSize} Slots`;
+
+      // AMAT Funnel
+      const barCls = { dm: '', sa: 'sky-bar', fa: 'lav-bar', rrip: 'mint-bar' };
+      document.getElementById('amatFunnel').innerHTML = pols.map(p => {
+        const hPct = Math.max(18, (p.amat / 11.0) * 100);
+        const isBest = Math.abs(p.amat - bestAmat) < 1e-6;
+        return `
+          <div class="funnel-col">
+            <div class="funnel-track">
+              <span class="funnel-badge ${isBest ? 'mint' : ''}">${p.hitRatePct.toFixed(0)}% Hit</span>
+              <div class="funnel-bar ${barCls[p.id]}" style="height:${hPct.toFixed(1)}%;">
+                <span class="funnel-val">${p.amat.toFixed(2)}c</span>
+              </div>
+            </div>
+            <div class="funnel-lbl">${p.shortName}</div>
+          </div>`;
+      }).join('');
+
+      // 3C Bars (Direct-Mapped)
+      const dm3 = sim.policies.dm.counts3C;
+      const totM = Math.max(1, sim.policies.dm.misses);
+      const bars = [
+        { n: 'Compulsory', v: dm3.Compulsory, hi: false },
+        { n: 'Capacity', v: dm3.Capacity, hi: false },
+        { n: 'Conflict', v: dm3.Conflict, hi: dm3.Conflict > 0 }
+      ];
+      document.getElementById('threeCBars').innerHTML = bars.map(b => `
+        <div class="hbar-row">
+          <span style="color:var(--muted);font-weight:500;">${b.n}</span>
+          <div class="hbar-track">
+            <div class="hbar-fill ${b.hi ? 'hi' : ''}" style="width:${Math.max(8, (b.v / totM) * 100).toFixed(0)}%;"></div>
+            <span class="hbar-call">${b.v} miss</span>
+          </div>
+        </div>`).join('');
+
+      // Hit Rate Trend SVG
+      drawTrendSvg(pols);
+
+      // Expandable Insights Table
+      renderPolicyTable(pols);
+
+      // Folder Scorecard
+      document.getElementById('fBest').textContent = `${bestHit.toFixed(0)}%`;
+      document.getElementById('fRrip').textContent = `${sim.policies.rrip.hitRatePct.toFixed(0)}%`;
+      document.getElementById('fWorst').textContent = `${worstAmat.toFixed(1)}c`;
+      document.getElementById('paradoxNote').innerHTML =
+        diffRrip > 0
+          ? `<b>LRU Paradox Detected!</b> Standard FA-LRU dropped to <b>${sim.policies.fa.hitRatePct.toFixed(1)}%</b>, while <b>BRRIP (ISCA ’10)</b> achieved <b>${sim.policies.rrip.hitRatePct.toFixed(1)}%</b>.`
+          : `On this trace, <b>${winners.join(' & ')}</b> achieves the lowest AMAT (<b>${bestAmat.toFixed(2)} cycles</b>). Try <b>Exp 2 (Cyclic Thrashing)</b> to see LRU collapse!`;
+
+      // 3C Table
+      document.getElementById('threeCTableBody').innerHTML = pols.map(p => `
+        <tr><td><b>${p.name}</b></td><td>${p.misses}</td><td>${p.counts3C.Compulsory}</td><td>${p.counts3C.Capacity}</td><td><b>${p.counts3C.Conflict}</b></td></tr>
+      `).join('');
+
+      renderSideBySide();
+    }
+
+    function drawTrendSvg(pols) {
+      const svg = document.getElementById('trendSvg');
+      const W = 320, H = 200, pL = 34, pR = 14, pT = 16, pB = 26;
+      const pw = W - pL - pR, ph = H - pT - pB;
+      const n = Math.max(1, sequence.length);
+      const xPx = i => pL + (n === 1 ? pw / 2 : (i / (n - 1)) * pw);
+      const yPx = pct => pT + ph - (pct / 100) * ph;
+
+      let lines = '';
+      [0, 50, 100].forEach(v => {
+        const y = yPx(v);
+        lines += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="#eef0f4" stroke-dasharray="3,3"/>`;
+        lines += `<text x="${pL - 6}" y="${y + 3}" text-anchor="end" font-size="10" fill="#9ca3af">${v}%</text>`;
+      });
+
+      pols.forEach(p => {
+        const pts = p.steps.map((s, idx) => `${xPx(idx).toFixed(1)},${yPx(s.hitRatePct).toFixed(1)}`).join(' ');
+        lines += `<polyline points="${pts}" fill="none" stroke="${p.color}" stroke-width="2.4" stroke-linejoin="round"/>`;
+      });
+      svg.innerHTML = lines + `<text x="${W / 2}" y="${H - 5}" text-anchor="middle" font-size="10" fill="#6b7280">Access Step (1 → ${n})</text>`;
+    }
+
+    function renderPolicyTable(pols) {
+      document.getElementById('policyInsightsBody').innerHTML = pols.map(p => {
+        const isOpen = expandedPol === p.id;
+        return `
+          <tr class="clickable ${isOpen ? 'expanded' : ''}" onclick="togglePol('${p.id}')">
+            <td><span class="chevron">▸</span><b style="color:${p.color};">●</b> <b>${p.name}</b></td>
+            <td>${p.hits}</td>
+            <td>${p.misses}</td>
+            <td><span class="delta-pill ${p.hitRatePct >= 30 ? 'delta-green' : 'delta-coral'}">${p.hitRatePct.toFixed(1)}%</span></td>
+            <td><b>${p.amat.toFixed(2)} c</b></td>
+            <td>${p.counts3C.Compulsory} / ${p.counts3C.Capacity} / ${p.counts3C.Conflict}</td>
+          </tr>
+          <tr class="insight-row ${isOpen ? 'open' : ''}">
+            <td colspan="6" style="padding:6px 10px 12px;">
+              <div class="insight-box"><span class="insight-tag">Insight</span><span>${p.insight}</span></div>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+    window.togglePol = id => { expandedPol = expandedPol === id ? null : id; renderPolicyTable(Object.values(sim.policies)); };
+
+    function renderSideBySide() {
+      document.getElementById('s1Curr').textContent = s1Step;
+      document.getElementById('s1Tot').textContent = sequence.length;
+      const pols = Object.values(sim.policies);
+      document.getElementById('sideBySideGrid').innerHTML = pols.map(p => {
+        const st = s1Step > 0 ? p.steps[s1Step - 1] : null;
+        const slotsHtml = Array.from({ length: cacheSize }, (_, i) => {
+          const val = st ? st.slots[i] : null;
+          const isAct = st && st.slotIdx === i;
+          const cls = isAct ? (st.hit ? 'slot-box hit' : 'slot-box miss') : 'slot-box';
+          const meta = (p.id === 'rrip' && st && st.rrpv && st.rrpv[i] !== null) ? `<br/><small>RRPV=${st.rrpv[i]}</small>` : '';
+          return `<div class="${cls}">${val !== null ? 'A:' + val : '—'}${meta}</div>`;
+        }).join('');
+        const status = st ? (st.hit ? `<span class="delta-pill delta-green">HIT</span>` : `<span class="delta-pill delta-coral">MISS (${st.missType})</span>`) : 'Ready';
+        return `
+          <div class="pol-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <b style="color:${p.color};">${p.name}</b>
+              ${status}
+            </div>
+            <div style="font-size:11.5px;color:var(--muted);margin-top:4px;">
+              ${st ? `Addr ${st.addr} · Hit Rate: ${st.hitRatePct.toFixed(1)}%` : 'Press Step +1 or Play'}
+            </div>
+            <div class="slot-row">${slotsHtml}</div>
+          </div>`;
+      }).join('');
+    }
+
+    document.getElementById('runSeqBtn').addEventListener('click', () => {
+      const parsed = document.getElementById('seqInput').value.trim().split(/[\s,]+/).map(Number).filter(n => !Number.isNaN(n));
+      if (parsed.length > 0) { sequence = parsed; s1Step = sequence.length; runAll(); }
+    });
+    document.getElementById('sizeSelect').addEventListener('change', e => { cacheSize = parseInt(e.target.value, 10); runAll(); });
+    document.getElementById('s1StepBtn').addEventListener('click', () => { s1Step = s1Step >= sequence.length ? 1 : s1Step + 1; renderSideBySide(); });
+    document.getElementById('s1ResetBtn').addEventListener('click', () => { if (s1Timer) { clearInterval(s1Timer); s1Timer = null; document.getElementById('s1PlayBtn').textContent = 'Play'; } s1Step = 0; renderSideBySide(); });
+    document.getElementById('s1PlayBtn').addEventListener('click', () => {
+      if (s1Timer) { clearInterval(s1Timer); s1Timer = null; document.getElementById('s1PlayBtn').textContent = 'Play'; return; }
+      if (s1Step >= sequence.length) s1Step = 0;
+      document.getElementById('s1PlayBtn').textContent = 'Pause';
+      s1Timer = setInterval(() => {
+        if (s1Step >= sequence.length) { clearInterval(s1Timer); s1Timer = null; document.getElementById('s1PlayBtn').textContent = 'Play'; return; }
+        s1Step++; renderSideBySide();
+      }, 750);
+    });
+
+    runAll();
+  </script>
+</body>
+</html>

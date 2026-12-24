@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CacheLab 3D — Interactive Memory Hierarchy &amp; Cache Simulator</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: rgba(255, 255, 255, 0.90);
+      --pill-track: #eceef2;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+      --text: #111827;
+      --muted: #4b5563;
+      --coral: #ff4f1f;
+      --coral-soft: #fff0eb;
+      --coral-pill-bg: #feeae4;
+      --coral-pill-text: #d9381e;
+      --lavender: #7c5dfa;
+      --sky: #0284c7;
+      --mint: #10b981;
+      --mint-bg: #e7f7ee;
+      --mint-text: #15803d;
+      --radius: 18px;
+      --shadow: 0 8px 30px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #sceneCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      display: block;
+    }
+
+    /* TOP FLOATING BAR */
+    .topbar {
+      position: fixed;
+      top: 14px;
+      left: 20px;
+      right: 20px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+    .topbar > * { pointer-events: auto; }
+    .glass-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      padding: 6px 13px;
+      border-radius: 999px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #111827;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 10.5px;
+    }
+    .hw-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      padding: 4px 6px;
+      border-radius: 999px;
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
+      flex-wrap: wrap;
+    }
+    .mini-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--pill-track);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .mini-ctrl select {
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      outline: none;
+    }
+    .status-pill {
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--mint-bg);
+      color: var(--mint-text);
+    }
+    .status-pill.miss { background: var(--coral-pill-bg); color: var(--coral-pill-text); }
+
+    .pill-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .pill-btn:hover { background: #fff; border-color: var(--border-strong); }
+    .pill-btn.dark { background: #111827; border-color: #111827; color: #fff; }
+    .pill-btn.dark:hover { background: #1f2937; }
+    .pill-btn.coral { background: var(--coral); border-color: var(--coral); color: #fff; }
+    .pill-btn.coral:hover { background: #e54316; }
+
+    /* LEFT INTERACTIVE CONTROL CARD */
+    .control-panel {
+      position: fixed;
+      left: 20px;
+      top: 72px;
+      width: 360px;
+      max-height: calc(100vh - 168px);
+      overflow-y: auto;
+      z-index: 25;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+    .kicker {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--coral);
+      background: var(--coral-soft);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .control-panel h2 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+    }
+    .control-panel p {
+      margin: 0 0 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .preset-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .preset-btn {
+      text-align: left;
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .preset-btn:hover, .preset-btn.active {
+      border-color: var(--coral);
+      background: var(--coral-soft);
+    }
+    .preset-btn strong { display: block; font-size: 12px; color: var(--text); }
+    .preset-btn span { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+    .seq-input-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .seq-input-row input {
+      flex: 1;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .trace-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin: 8px 0 12px;
+    }
+    .t-chip {
+      min-width: 26px;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      background: var(--pill-track);
+      color: var(--muted);
+      border: 1px solid transparent;
+    }
+    .t-chip.hit { background: var(--mint-bg); color: var(--mint-text); }
+    .t-chip.miss { background: var(--coral-pill-bg); color: var(--coral-pill-text); }
+    .t-chip.curr { border-color: #111827; transform: scale(1.1); box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+
+    .step-log {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+      color: var(--text);
+      margin-top: 10px;
+    }
+
+    /* FLOATING 3D PROJECTED QUANTITATIVE PINS */
+    #labelsLayer {
+      position: fixed;
+      inset: 0;
+      z-index: 8;
+      pointer-events: none;
+    }
+    .pin-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 4px 9px;
+      font-size: 11px;
+      line-height: 1.25;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .pin-label b { color: var(--text); font-weight: 700; }
+    .pin-label span { color: var(--muted); font-size: 10.5px; display: block; }
+    .pin-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+
+    /* FLOATING BLOCK INSPECTOR (RIGHT-BOTTOM) */
+    .inspector {
+      position: fixed;
+      right: 20px;
+      bottom: 84px;
+      width: 315px;
+      z-index: 28;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      display: none;
+    }
+    .inspector.show { display: block; }
+    .insp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .insp-badge { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; color: #fff; background: var(--sky); }
+    .insp-close { border: none; background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; }
+    .insp-title { margin: 0 0 5px; font-size: 14.5px; font-weight: 700; }
+    .insp-desc { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+    .insp-kv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+    .insp-kv { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+    .insp-kv span { display: block; font-size: 10px; color: var(--muted); }
+    .insp-kv strong { font-size: 12.5px; color: var(--text); }
+    .insp-cite { font-size: 10.5px; color: #6b7280; }
+
+    /* BOTTOM QUANTITATIVE TELEMETRY HUD */
+    .quant-hud {
+      position: fixed;
+      left: 20px;
+      right: 20px;
+      bottom: 14px;
+      z-index: 26;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      max-width: 820px;
+    }
+    .q-cell { padding: 8px 12px; border-right: 1px solid var(--border); }
+    .q-cell:last-child { border-right: none; }
+    .q-lbl { font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--muted); }
+    .q-val { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; margin-top: 1px; }
+    .q-sub { font-size: 10px; color: #6b7280; }
+    .green { color: var(--mint-text); }
+    .coral { color: var(--coral-pill-text); }
+
+    @media (max-width: 900px) {
+      .control-panel { width: calc(100vw - 28px); left: 14px; max-height: 44vh; }
+      .quant-hud { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sceneCanvas"></canvas>
+
+  <!-- FLOATING 3D QUANTITATIVE PINS -->
+  <div id="labelsLayer">
+    <div class="pin-label" id="pin-CPU" onclick="inspectBlock('CPU')"><i class="pin-dot" style="background:#111827;"></i><b>CPU Core</b><span id="pinVal-CPU">Waiting...</span></div>
+    <div class="pin-label" id="pin-L1" onclick="inspectBlock('L1')"><i class="pin-dot" style="background:#7c5dfa;"></i><b>L1 Cache SRAM (1 cyc)</b><span id="pinVal-L1">4 Slots · Direct-Map</span></div>
+    <div class="pin-label" id="pin-DRAM" onclick="inspectBlock('DRAM')"><i class="pin-dot" style="background:#ff4f1f;"></i><b>Main Memory DRAM (+10 cyc)</b><span id="pinVal-DRAM">Miss Penalty: 10 cyc</span></div>
+  </div>
+
+  <!-- TOP FLOATING BAR -->
+  <header class="topbar">
+    <a class="glass-pill" href="index.html">
+      <span class="brand-mark">CL</span>
+      <span>CacheLab 3D</span>
+    </a>
+
+    <div class="hw-bar">
+      <label class="mini-ctrl">
+        Policy
+        <select id="policySelect">
+          <option value="dm">Direct-Mapped</option>
+          <option value="sa">2-Way Set-Assoc (LRU)</option>
+          <option value="fa">Fully Assoc (LRU)</option>
+          <option value="rrip">Fully Assoc (BRRIP · ISCA ’10)</option>
+        </select>
+      </label>
+      <label class="mini-ctrl">
+        Slots
+        <select id="sizeSelect">
+          <option value="4" selected>4</option>
+          <option value="8">8</option>
+        </select>
+      </label>
+      <span class="status-pill" id="topStatusPill">Ready</span>
+    </div>
+
+    <a class="pill-btn dark" href="lab.html">Full Signalry Dashboard →</a>
+  </header>
+
+  <!-- LEFT INTERACTIVE CACHE CONTROL PANEL -->
+  <aside class="control-panel">
+    <span class="kicker">3D Memory Hierarchy Lab</span>
+    <h2>Watch Cache Hits vs. Misses in 3D</h2>
+    <p>
+      <b>Green packet</b> = Fast L1 HIT (1 cycle). <b>Coral packet</b> = L1 MISS travelling all the way to DRAM (+10 cycles). Click any 3D block to inspect!
+    </p>
+
+    <div class="preset-stack">
+      <button class="preset-btn active" data-preset="conflict">
+        <strong>Demo 1: Conflict Thrashing [0, 4, 0, 4, 0, 4]</strong>
+        <span>Direct-Mapped: 0% Hit vs 2-Way / BRRIP: 66.7% Hit</span>
+      </button>
+      <button class="preset-btn" data-preset="cyclic">
+        <strong>Demo 2: Cyclic Thrashing [0,1,2,3,4, 0,1,2,3,4]</strong>
+        <span>FA-LRU collapses to 0% — switch to BRRIP (ISCA ’10) to hit 30%!</span>
+      </button>
+      <button class="preset-btn" data-preset="locality">
+        <strong>Demo 3: Temporal Locality [1,2,1,3,1,2,4,1,2,5,1,2]</strong>
+        <span>Hot-set reuse mixed with streaming addresses</span>
+      </button>
+    </div>
+
+    <div class="seq-input-row">
+      <input id="customSeqInput" type="text" value="0 4 0 4 0 4" placeholder="e.g. 0 4 0 4 0 4" />
+      <button class="pill-btn" id="applySeqBtn" style="padding:5px 11px;">Run</button>
+    </div>
+
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <button class="pill-btn coral" id="playBtn">Play Trace</button>
+      <button class="pill-btn" id="stepBtn">Step +1</button>
+      <button class="pill-btn" id="resetBtn">Reset</button>
+    </div>
+
+    <div class="trace-chips" id="traceChips"></div>
+
+    <div class="step-log" id="stepLog">
+      Click <b>Play Trace</b> or <b>Step +1</b> to send memory requests from the CPU Core into the 3D L1 Cache.
+    </div>
+  </aside>
+
+  <!-- FLOATING BLOCK INSPECTOR -->
+  <aside class="inspector" id="blockInspector">
+    <div class="insp-head">
+      <span class="insp-badge" id="inspBadge">BLOCK</span>
+      <button class="insp-close" id="inspCloseBtn">×</button>
+    </div>
+    <h3 class="insp-title" id="inspTitle">L1 Cache</h3>
+    <p class="insp-desc" id="inspDesc"></p>
+    <div class="insp-kv-grid" id="inspMetrics"></div>
+    <div class="insp-cite" id="inspCite"></div>
+  </aside>
+
+  <!-- BOTTOM 5-METRIC QUANTITATIVE HUD -->
+  <div class="quant-hud">
+    <div class="q-cell">
+      <div class="q-lbl">Hit Rate</div>
+      <div class="q-val green" id="qHitRate">--%</div>
+      <div class="q-sub" id="qHitSub">0 / 0 accesses</div>
+    </div>
+    <div class="q-cell">
+      <div class="q-lbl">AMAT (Cycles)</div>
+      <div class="q-val" id="qAmat">-- cyc</div>
+      <div class="q-sub">1 + MissRate × 10</div>
+    </div>
+    <div class="q-cell">
+      <div class="q-lbl">3C: Conflict</div>
+      <div class="q-val coral" id="qConflict">0</div>
+      <div class="q-sub" id="q3CSub">Comp: 0 · Cap: 0</div>
+    </div>
+    <div class="q-cell">
+      <div class="q-lbl">Total Cycles</div>
+      <div class="q-val" id="qCycles">0</div>
+      <div class="q-sub">Cumulative latency</div>
+    </div>
+    <div class="q-cell">
+      <div class="q-lbl">Best Policy</div>
+      <div class="q-val green" id="qBest">--</div>
+      <div class="q-sub" id="qBestRate">On full trace</div>
+    </div>
+  </div>
+
+  <script src="three.min.js"></script>
+  <script src="cache_engine.js"></script>
+  <script>
+    const CE = window.CACHE_ENGINE;
+
+    // Simulation state
+    let sequence = [0, 4, 0, 4, 0, 4];
+    let cacheSize = 4;
+    let activePolicy = 'dm';
+    let simResult = null;
+    let currStep = 0; // 0 = before first access, 1..N = after step
+    let playTimer = null;
+    let selectedBlockId = null;
+
+    // Packet animation state
+    let packetAnim = { active: false, t: 0, isHit: true, slotIdx: 0 };
+
+    // =========================================================================
+    // 1. THREE.JS LIGHT STUDIO SCENE (ANGLED CLEARLY TOWARD AUDIENCE!)
+    // =========================================================================
+    const canvas = document.getElementById('sceneCanvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf4f5f7);
+    scene.fog = new THREE.Fog(0xf4f5f7, 18, 46);
+
+    // Camera positioned cleanly in front-right so left control card never blocks the 3D hardware!
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(1.8, 5.4, 8.6);
+    const lookTarget = new THREE.Vector3(-0.6, 0.4, 0.0);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xdbe2ef, 0.95));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    keyLight.position.set(8, 14, 10);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    scene.add(keyLight);
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.08 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.55;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const gridHelper = new THREE.GridHelper(32, 32, 0xd8dce3, 0xe8eaef);
+    gridHelper.position.y = -0.54;
+    scene.add(gridHelper);
+
+    const clickableMeshes = [];
+    const blockMeshMap = { CPU: [], L1: [], DRAM: [] };
+    function tagClick(mesh, id) {
+      mesh.userData.blockId = id;
+      clickableMeshes.push(mesh);
+      blockMeshMap[id].push(mesh);
+    }
+
+    // Mainboard Substrate Base (shifted slightly right: x = +1.4)
+    const boardGroup = new THREE.Group();
+    boardGroup.position.set(1.4, 0, 0);
+    scene.add(boardGroup);
+
+    const pcb = new THREE.Mesh(
+      new THREE.BoxGeometry(8.2, 0.24, 4.6),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.15 })
+    );
+    pcb.position.y = -0.35; pcb.castShadow = true; pcb.receiveShadow = true;
+    boardGroup.add(pcb);
+
+    // --- BLOCK 1: CPU CORE (Left side of board: x = -2.8) ---
+    const cpuBase = new THREE.Mesh(
+      new THREE.BoxGeometry(1.75, 0.52, 1.75),
+      new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.3, metalness: 0.45 })
+    );
+    cpuBase.position.set(-2.7, 0.05, 0);
+    cpuBase.castShadow = true;
+    boardGroup.add(cpuBase);
+    tagClick(cpuBase, 'CPU');
+
+    const cpuCap = new THREE.Mesh(
+      new THREE.BoxGeometry(1.45, 0.12, 1.45),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.25, metalness: 0.7 })
+    );
+    cpuCap.position.set(-2.7, 0.37, 0);
+    boardGroup.add(cpuCap);
+    tagClick(cpuCap, 'CPU');
+
+    // --- BLOCK 2: L1 CACHE SRAM ARRAY (Center of board: x = 0) ---
+    const l1Base = new THREE.Mesh(
+      new THREE.BoxGeometry(2.55, 0.22, 3.4),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.3 })
+    );
+    l1Base.position.set(0.0, -0.1, 0);
+    l1Base.castShadow = true; l1Base.receiveShadow = true;
+    boardGroup.add(l1Base);
+    tagClick(l1Base, 'L1');
+
+    const slotGroup = new THREE.Group();
+    boardGroup.add(slotGroup);
+    let slotMeshes = [];
+
+    function makeSlotLabelTexture(title, sub, bgHex, txtHex) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, 256, 128);
+      ctx.fillStyle = txtHex;
+      ctx.font = 'bold 46px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(title, 128, 66);
+      ctx.font = '600 24px Segoe UI, sans-serif';
+      ctx.fillText(sub, 128, 104);
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function rebuild3DCacheSlots() {
+      while (slotGroup.children.length > 0) slotGroup.remove(slotGroup.children[0]);
+      slotMeshes = [];
+      const cols = cacheSize === 8 ? 2 : 1;
+      const rows = cacheSize / cols;
+      const slotW = cols === 2 ? 1.0 : 1.95;
+      const slotD = 2.85 / rows - 0.14;
+
+      for (let i = 0; i < cacheSize; i++) {
+        const c = i % cols;
+        const r = Math.floor(i / cols);
+        const x = cols === 2 ? (c === 0 ? -0.56 : 0.56) : 0;
+        const z = -1.25 + (r + 0.5) * (2.5 / rows);
+
+        const tex = makeSlotLabelTexture('EMPTY', `Slot ${i}`, '#f1f5f9', '#64748b');
+        const mats = [
+          new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35 }),
+          new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35 }),
+          new THREE.MeshStandardMaterial({ map: tex, roughness: 0.3 }), // Top face facing audience!
+          new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35 }),
+          new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35 }),
+          new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35 })
+        ];
+        const m = new THREE.Mesh(new THREE.BoxGeometry(slotW, 0.34, slotD), mats);
+        m.position.set(x, 0.18, z);
+        m.castShadow = true;
+        slotGroup.add(m);
+        tagClick(m, 'L1');
+        slotMeshes.push(m);
+      }
+    }
+
+    // --- BLOCK 3: MAIN MEMORY DRAM TOWER (Right side of board: x = +2.85) ---
+    for (let k = 0; k < 4; k++) {
+      const dimm = new THREE.Mesh(
+        new THREE.BoxGeometry(1.35, 0.16, 2.8),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.28, metalness: 0.35 })
+      );
+      dimm.position.set(2.85, 0.02 + k * 0.24, 0);
+      dimm.castShadow = true;
+      boardGroup.add(dimm);
+      tagClick(dimm, 'DRAM');
+    }
+
+    // Bus traces on PCB (CPU <-> L1 <-> DRAM)
+    const busMatFast = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.3 });
+    const busMatSlow = new THREE.MeshStandardMaterial({ color: 0xff4f1f, roughness: 0.3 });
+    const bus1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 0.22), busMatFast);
+    bus1.position.set(-1.55, -0.21, 0);
+    boardGroup.add(bus1);
+    const bus2 = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.04, 0.22), busMatSlow);
+    bus2.position.set(1.68, -0.21, 0);
+    boardGroup.add(bus2);
+
+    // Animated Data Packet Sphere
+    const packetMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.7 })
+    );
+    packetMesh.visible = false;
+    boardGroup.add(packetMesh);
+
+    // =========================================================================
+    // 2. SIMULATION SYNC & UI RENDERING
+    // =========================================================================
+    function recomputeSimulation() {
+      simResult = CE.simulateAll(sequence, cacheSize, 1, 10);
+      currStep = Math.min(currStep, sequence.length);
+      rebuild3DCacheSlots();
+      renderState();
+    }
+
+    function renderState() {
+      const pol = simResult.policies[activePolicy];
+      const stepObj = currStep > 0 ? pol.steps[currStep - 1] : null;
+
+      // Update 3D Cache Slots
+      for (let i = 0; i < cacheSize; i++) {
+        const val = stepObj ? stepObj.slots[i] : null;
+        const isActive = stepObj && stepObj.slotIdx === i;
+        let bg = '#f1f5f9', fg = '#64748b', sideCol = 0xcbd5e1;
+        if (isActive && stepObj.hit) { bg = '#dcfce7'; fg = '#15803d'; sideCol = 0x10b981; }
+        else if (isActive && !stepObj.hit) { bg = '#feeae4'; fg = '#d9381e'; sideCol = 0xff4f1f; }
+        else if (val !== null) { bg = '#ede9fe'; fg = '#5b21b6'; sideCol = 0x7c5dfa; }
+
+        const sub = (activePolicy === 'rrip' && stepObj && stepObj.rrpv && stepObj.rrpv[i] !== null)
+          ? `Slot ${i} · RRPV=${stepObj.rrpv[i]}`
+          : (activePolicy === 'sa' ? `Set ${Math.floor(i / simResult.ways)} · W${i % simResult.ways}` : `Slot ${i}`);
+        const title = val !== null ? `Addr ${val}` : 'EMPTY';
+
+        const mesh = slotMeshes[i];
+        if (mesh) {
+          if (mesh.material[2].map) mesh.material[2].map.dispose();
+          mesh.material[2].map = makeSlotLabelTexture(title, sub, bg, fg);
+          mesh.material[2].needsUpdate = true;
+          [0, 1, 3, 4, 5].forEach(idx => mesh.material[idx].color.setHex(sideCol));
+          mesh.scale.y = isActive ? 1.45 : (val !== null ? 1.1 : 0.85);
+        }
+      }
+
+      // Trace chips
+      document.getElementById('traceChips').innerHTML = sequence.map((addr, idx) => {
+        let cls = 't-chip';
+        if (idx < currStep) cls += pol.steps[idx].hit ? ' hit' : ' miss';
+        if (idx === currStep - 1) cls += ' curr';
+        return `<span class="${cls}">${addr}</span>`;
+      }).join('');
+
+      // Step Log & Top Status Pill
+      const topPill = document.getElementById('topStatusPill');
+      if (!stepObj) {
+        topPill.textContent = 'Ready (Step 0)';
+        topPill.className = 'status-pill';
+        document.getElementById('stepLog').innerHTML =
+          `Policy: <b>${pol.name}</b> · Click <b>Play Trace</b> or <b>Step +1</b> to watch hits &amp; misses in 3D.`;
+        document.getElementById('pinVal-CPU').textContent = 'Idle';
+      } else {
+        const resTxt = stepObj.hit ? 'L1 HIT (1 cyc)' : `L1 MISS (${stepObj.missType}, 11 cyc)`;
+        topPill.textContent = `Step ${stepObj.step}: Addr ${stepObj.addr} → ${stepObj.hit ? 'HIT' : 'MISS'}`;
+        topPill.className = 'status-pill' + (stepObj.hit ? '' : ' miss');
+        const evTxt = stepObj.evicted !== null ? ` · Evicted <b>Addr ${stepObj.evicted}</b>` : '';
+        document.getElementById('stepLog').innerHTML =
+          `<b>Step ${stepObj.step}/${sequence.length}:</b> CPU requests <b>Addr ${stepObj.addr}</b> → ` +
+          `<b style="color:${stepObj.hit ? 'var(--mint-text)' : 'var(--coral-pill-text)'};">${resTxt}</b>${evTxt}`;
+        document.getElementById('pinVal-CPU').textContent = `Req: Addr ${stepObj.addr}`;
+      }
+
+      // Quantitative HUD (cumulative up to currStep, or full trace if currStep == 0)
+      const n = currStep > 0 ? currStep : sequence.length;
+      const hits = currStep > 0 ? stepObj.hitsSoFar : pol.hits;
+      const misses = n - hits;
+      const hitPct = n > 0 ? (hits / n) * 100 : 0;
+      const amat = CE.calcAMAT(n > 0 ? hits / n : 0, 1, 10);
+      const totCyc = hits * 1 + misses * 11;
+
+      // 3C counts up to n
+      const c3 = { Compulsory: 0, Capacity: 0, Conflict: 0 };
+      for (let i = 0; i < n; i++) if (pol.steps[i].missType) c3[pol.steps[i].missType]++;
+
+      // Best policy on full trace
+      const allPols = Object.values(simResult.policies);
+      const bestRate = Math.max(...allPols.map(p => p.hitRatePct));
+      const winners = allPols.filter(p => Math.abs(p.hitRatePct - bestRate) < 1e-6).map(p => p.shortName);
+
+      const qHr = document.getElementById('qHitRate');
+      qHr.textContent = `${hitPct.toFixed(1)}%`;
+      qHr.className = 'q-val ' + (hitPct >= 30 ? 'green' : 'coral');
+      document.getElementById('qHitSub').textContent = `${hits} hits / ${misses} misses`;
+      document.getElementById('qAmat').textContent = `${amat.toFixed(2)} cyc`;
+      document.getElementById('qConflict').textContent = `${c3.Conflict}`;
+      document.getElementById('q3CSub').textContent = `Comp: ${c3.Compulsory} · Cap: ${c3.Capacity}`;
+      document.getElementById('qCycles').textContent = `${totCyc} cyc`;
+      document.getElementById('qBest').textContent = winners[0];
+      document.getElementById('qBestRate').textContent = `${bestRate.toFixed(1)}% (${winners.length > 1 ? '+' + (winners.length - 1) + ' tie' : 'Winner'})`;
+
+      document.getElementById('pinVal-L1').textContent = `${cacheSize} Slots · ${pol.shortName} · ${hitPct.toFixed(0)}% Hit`;
+      document.getElementById('pinVal-DRAM').textContent = `${misses} Miss Fetches (+${misses * 10} cyc)`;
+
+      if (selectedBlockId) inspectBlock(selectedBlockId);
+    }
+
+    function advanceStep() {
+      if (currStep >= sequence.length) {
+        stopPlay();
+        return;
+      }
+      currStep++;
+      const st = simResult.policies[activePolicy].steps[currStep - 1];
+      packetAnim = { active: true, t: 0, isHit: st.hit, slotIdx: st.slotIdx };
+      renderState();
+    }
+
+    function stopPlay() {
+      if (playTimer) { clearInterval(playTimer); playTimer = null; }
+      document.getElementById('playBtn').textContent = 'Play Trace';
+    }
+
+    // =========================================================================
+    // 3. BLOCK INSPECTOR & 3D RAYCASTING
+    // =========================================================================
+    function inspectBlock(id) {
+      selectedBlockId = id;
+      const pol = simResult.policies[activePolicy];
+      const info = {
+        CPU: {
+          badge: 'PROCESSOR CORE', col: '#111827',
+          title: 'CPU Load/Store Unit',
+          desc: 'Issues sequential memory address requests. Stalls whenever L1 Cache misses and must wait for Main Memory DRAM.',
+          m1: ['Trace Length', `${sequence.length} Accesses`],
+          m2: ['Effective AMAT', `${pol.amat.toFixed(2)} cycles`],
+          cite: 'Hennessy & Patterson Ch. 2 (Memory Hierarchy Design)'
+        },
+        L1: {
+          badge: 'ON-CHIP SRAM', col: '#7c5dfa',
+          title: `L1 Cache — ${pol.name}`,
+          desc: pol.insight,
+          m1: ['Hit Rate', `${pol.hitRatePct.toFixed(1)}% (${pol.hits}/${sequence.length})`],
+          m2: ['3C Misses', `C:${pol.counts3C.Compulsory} Cap:${pol.counts3C.Capacity} Conf:${pol.counts3C.Conflict}`],
+          cite: 'Hill & Smith (IEEE TC 1989) · Jaleel et al. (ISCA 2010)'
+        },
+        DRAM: {
+          badge: 'OFF-CHIP MEMORY', col: '#ff4f1f',
+          title: 'Main Memory DRAM (Miss Penalty)',
+          desc: 'High-capacity off-chip memory with 10× higher latency than L1 SRAM. Every L1 miss pays a +10 cycle stall penalty.',
+          m1: ['Miss Fetches', `${pol.misses} DRAM trips`],
+          m2: ['Stall Penalty', `+${pol.misses * 10} cycles`],
+          cite: 'Alan Jay Smith, ACM Computing Surveys 1982 (DOI: 10.1145/356887.356892)'
+        }
+      }[id];
+      if (!info) return;
+      document.getElementById('inspBadge').textContent = info.badge;
+      document.getElementById('inspBadge').style.background = info.col;
+      document.getElementById('inspTitle').textContent = info.title;
+      document.getElementById('inspDesc').textContent = info.desc;
+      document.getElementById('inspMetrics').innerHTML = `
+        <div class="insp-kv"><span>${info.m1[0]}</span><strong>${info.m1[1]}</strong></div>
+        <div class="insp-kv"><span>${info.m2[0]}</span><strong>${info.m2[1]}</strong></div>
+      `;
+      document.getElementById('inspCite').textContent = info.cite;
+      document.getElementById('blockInspector').classList.add('show');
+    }
+    window.inspectBlock = inspectBlock;
+
+    document.getElementById('inspCloseBtn').addEventListener('click', () => {
+      selectedBlockId = null;
+      document.getElementById('blockInspector').classList.remove('show');
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    canvas.addEventListener('click', e => {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      if (hits.length > 0 && hits[0].object.userData.blockId) inspectBlock(hits[0].object.userData.blockId);
+    });
+    canvas.addEventListener('mousemove', e => {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      canvas.style.cursor = raycaster.intersectObjects(clickableMeshes, false).length > 0 ? 'pointer' : 'default';
+    });
+
+    // =========================================================================
+    // 4. UI EVENT LISTENERS
+    // =========================================================================
+    document.getElementById('policySelect').addEventListener('change', e => {
+      activePolicy = e.target.value;
+      renderState();
+    });
+    document.getElementById('sizeSelect').addEventListener('change', e => {
+      cacheSize = parseInt(e.target.value, 10);
+      stopPlay(); currStep = 0;
+      recomputeSimulation();
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        stopPlay();
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const p = CE.PRESETS[btn.dataset.preset];
+        sequence = p.sequence.slice();
+        cacheSize = p.cacheSize;
+        document.getElementById('sizeSelect').value = String(cacheSize);
+        document.getElementById('customSeqInput').value = sequence.join(' ');
+        currStep = 0;
+        recomputeSimulation();
+      });
+    });
+
+    document.getElementById('applySeqBtn').addEventListener('click', () => {
+      stopPlay();
+      const parsed = document.getElementById('customSeqInput').value.trim().split(/[\s,]+/).map(Number).filter(n => !Number.isNaN(n));
+      if (parsed.length > 0) {
+        sequence = parsed;
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        currStep = 0;
+        recomputeSimulation();
+      }
+    });
+
+    document.getElementById('stepBtn').addEventListener('click', advanceStep);
+    document.getElementById('resetBtn').addEventListener('click', () => { stopPlay(); currStep = 0; packetAnim.active = false; renderState(); });
+    document.getElementById('playBtn').addEventListener('click', () => {
+      if (playTimer) { stopPlay(); return; }
+      if (currStep >= sequence.length) currStep = 0;
+      document.getElementById('playBtn').textContent = 'Pause';
+      advanceStep();
+      playTimer = setInterval(advanceStep, 1150);
+    });
+
+    // =========================================================================
+    // 5. 60FPS ANIMATION & 3D PROJECTED PINS
+    // =========================================================================
+    const pinAnchors = {
+      CPU:  new THREE.Vector3(-1.3, 0.85, 0),
+      L1:   new THREE.Vector3( 1.4, 0.95, -1.6),
+      DRAM: new THREE.Vector3( 4.25, 1.3, 0)
+    };
+    const projV = new THREE.Vector3();
+    let mx = 0, my = 0;
+    window.addEventListener('mousemove', e => { mx = (e.clientX / window.innerWidth - 0.5) * 2; my = (e.clientY / window.innerHeight - 0.5) * 2; });
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+
+      // Gentle camera parallax facing audience cleanly
+      camera.position.x += (1.7 + mx * 0.35 - camera.position.x) * 0.06;
+      camera.position.y += (5.3 - my * 0.22 - camera.position.y) * 0.06;
+      camera.lookAt(lookTarget);
+
+      // Animate HIT (fast CPU->L1->CPU) or MISS (slow CPU->L1->DRAM->L1->CPU) packet
+      if (packetAnim.active) {
+        packetAnim.t += dt * (packetAnim.isHit ? 2.1 : 1.15);
+        const p = packetAnim.t;
+        packetMesh.visible = true;
+        if (packetAnim.isHit) {
+          packetMesh.material.color.setHex(0x10b981);
+          packetMesh.material.emissive.setHex(0x10b981);
+          const x = p < 0.5 ? (-2.7 + (p / 0.5) * 2.7) : (0 - ((p - 0.5) / 0.5) * 2.7);
+          packetMesh.position.set(x, 0.55 + Math.sin(p * Math.PI) * 0.35, 0);
+        } else {
+          packetMesh.material.color.setHex(0xff4f1f);
+          packetMesh.material.emissive.setHex(0xff4f1f);
+          let x = -2.7;
+          if (p < 0.25) x = -2.7 + (p / 0.25) * 2.7;
+          else if (p < 0.55) x = 0 + ((p - 0.25) / 0.30) * 2.85;
+          else if (p < 0.80) x = 2.85 - ((p - 0.55) / 0.25) * 2.85;
+          else x = 0 - ((p - 0.80) / 0.20) * 2.7;
+          packetMesh.position.set(x, 0.65 + Math.sin(p * Math.PI * 2) * 0.25, 0);
+        }
+        if (p >= 1) { packetAnim.active = false; packetMesh.visible = false; }
+      }
+
+      // Project 3D quantitative labels
+      Object.keys(pinAnchors).forEach(id => {
+        const el = document.getElementById('pin-' + id);
+        projV.copy(pinAnchors[id]).project(camera);
+        el.style.left = `${(projV.x * 0.5 + 0.5) * window.innerWidth}px`;
+        el.style.top = `${(-projV.y * 0.5 + 0.5) * window.innerHeight}px`;
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    recomputeSimulation();
+    animate();
+  </script>
+</body>
+</html>
